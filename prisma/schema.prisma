@@ -1,0 +1,148 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  familyMembers FamilyMember[]
+  transactions  Transaction[]
+  categories    Category[]
+  creditCards   CreditCard[]
+
+  @@map("users")
+}
+
+model Family {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  members FamilyMember[]
+  
+  @@map("families")
+}
+
+model FamilyMember {
+  id       String   @id @default(cuid())
+  name     String
+  email    String   @unique
+  role     String   @default("member") // admin, member, viewer
+  color    String   @default("bg-gray-500")
+  userId   String
+  familyId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family  Family? @relation(fields: [familyId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+  
+  @@map("family_members")
+}
+
+model Category {
+  id          String           @id @default(cuid())
+  name        String
+  type        CategoryType     @default(EXPENSE)
+  color       String           @default("bg-gray-500")
+  icon        String           @default("📝")
+  budget      Float?
+  userId      String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // Relations
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  
+  @@map("categories")
+}
+
+model CreditCard {
+  id             String        @id @default(cuid())
+  name           String
+  bank           String
+  lastFourDigits String        @unique
+  limit          Float         @default(0)
+  currentBalance Float         @default(0)
+  dueDate        Int?          // Day of month for credit cards
+  color          String        @default("bg-gray-500")
+  type           CardType      @default(CREDIT)
+  userId         String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  // Relations
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  
+  @@map("credit_cards")
+}
+
+model Transaction {
+  id            String           @id @default(cuid())
+  description   String
+  amount        Float
+  type          TransactionType  @default(EXPENSE)
+  date          DateTime         @default(now())
+  status        TransactionStatus @default(COMPLETED)
+  notes         String?
+  userId        String
+  categoryId    String?
+  familyMemberId String?
+  creditCardId  String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  // Relations
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  familyMember FamilyMember? @relation(fields: [familyMemberId], references: [id], onDelete: SetNull)
+  creditCard   CreditCard?   @relation(fields: [creditCardId], references: [id], onDelete: SetNull)
+  
+  @@map("transactions")
+}
+
+// Enums
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+enum CardType {
+  CREDIT
+  DEBIT
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
